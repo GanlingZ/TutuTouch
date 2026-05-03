@@ -1,0 +1,562 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>TuTuTouch Knit Synth</title>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;500;700&display=swap" rel="stylesheet">
+    <style>
+        body {
+            margin: 0;
+            height: 100vh;
+            background: radial-gradient(circle at bottom right, #2d242a 0%, #151013 100%);
+            color: #E6C77F;
+            font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Helvetica Neue', sans-serif;
+            overflow: hidden;
+            user-select: none;
+            transition: background 1.5s ease;
+            display: flex;
+        }
+
+        body.active-mode {
+            background: radial-gradient(circle at center, #593c47 0%, #1a1418 100%);
+        }
+
+        #center-controls {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            display: flex;
+            flex-direction: column;
+            gap: 15px;
+            align-items: center;
+            z-index: 50;
+        }
+
+        .cyber-btn {
+            padding: 12px 24px;
+            font-family: 'Inter', sans-serif;
+            font-size: 14px;
+            font-weight: 500;
+            letter-spacing: 2px;
+            color: #fff;
+            background-color: rgba(26, 20, 24, 0.4); 
+            border: 1px solid rgba(255, 255, 255, 0.3);
+            border-radius: 4px;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            width: 260px;
+            text-align: center;
+            backdrop-filter: blur(4px);
+        }
+
+        .cyber-btn:hover { 
+            background-color: rgba(255, 255, 255, 0.15); 
+            border-color: rgba(255, 255, 255, 0.8);
+        }
+
+        #touch-indicator {
+            position: absolute;
+            top: 20px;
+            left: 20px;
+            font-size: 12px;
+            font-weight: 700;
+            letter-spacing: 3px;
+            color: #6c757d;
+            text-transform: uppercase;
+            transition: color 0.1s;
+            z-index: 50;
+        }
+
+        #touch-indicator.state-touched {
+            color: #28a745;
+            text-shadow: 0 0 10px rgba(40, 167, 69, 0.5);
+        }
+
+        #left-panel, #right-panel {
+            flex: 1;
+            height: 100vh;
+            position: relative;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        #master-canvas {
+            width: 100%;
+            height: 60%;
+            opacity: 0.1;
+            pointer-events: none;
+            transition: opacity 1.5s ease;
+        }
+        
+        body.active-mode #master-canvas {
+            opacity: 0.85;
+            filter: drop-shadow(0 0 10px rgba(255, 204, 188, 0.2));
+        }
+
+        .forest-svg {
+            width: 100%;
+            height: 100%;
+            max-width: 700px;
+            max-height: 700px;
+            overflow: visible;
+            filter: brightness(0.6) contrast(1.1) saturate(0.8) url(#light-fuzz);
+            transition: filter 1.5s ease;
+        }
+
+        body.active-mode .forest-svg {
+            filter: brightness(1.1) contrast(1.0) saturate(1.2) url(#light-fuzz);
+        }
+
+        .scaler {
+            cursor: ns-resize;
+            transition: transform 0.05s linear;
+        }
+        
+        .scaler:hover circle:first-child { filter: brightness(1.15); }
+        .scaler:active { cursor: grabbing; }
+
+        body.active-mode .breathe-wrapper {
+            animation: breathe 4s infinite ease-in-out;
+            animation-delay: var(--delay);
+        }
+
+        @keyframes breathe {
+            0%, 100% { transform: translateY(0px); }
+            50% { transform: translateY(-8px); }
+        }
+
+        .label-text {
+            fill: #e0e0e0;
+            font-size: 13px;
+            font-family: 'Inter', sans-serif;
+            font-weight: 300;
+            letter-spacing: 1px;
+            text-anchor: middle;
+            opacity: 0.3;
+            transition: opacity 0.3s;
+            pointer-events: none;
+        }
+        .param-group:hover .label-text { opacity: 0.9; }
+
+    </style>
+</head>
+<body>
+
+    <svg style="position: absolute; width: 0; height: 0;">
+        <defs>
+            <filter id="light-fuzz">
+                <feTurbulence type="fractalNoise" baseFrequency="0.06" numOctaves="3" result="noise" />
+                <feDisplacementMap in="SourceGraphic" in2="noise" scale="5" />
+                <feComposite operator="in" in="noise" in2="SourceGraphic" result="textured" />
+                <feBlend mode="screen" in="textured" in2="SourceGraphic" />
+            </filter>
+        </defs>
+    </svg>
+
+    <div id="touch-indicator">DISCONNECTED</div>
+
+    <div id="left-panel">
+        <svg class="forest-svg" viewBox="0 0 600 600" preserveAspectRatio="xMidYMid meet">
+            
+            <g class="param-group" transform="translate(180, 220)">
+                <g class="breathe-wrapper" style="--delay: 3.5s;">
+                    <g class="scaler" data-param="wind" data-val="0.3">
+                        <circle cx="0" cy="0" r="50" fill="#D7CCC8"/>
+                        <path d="M-35 -35 Q0 -50 35 -35 M-45 -10 Q0 -30 45 -10 M-40 20 Q0 0 40 20 M-20 45 Q0 30 20 45" stroke="#BCAAA4" stroke-width="4" fill="none"/>
+                        <path d="M-30 -40 Q-10 -10 -20 30 M20 -40 Q0 -10 30 30" stroke="#8D6E63" stroke-width="2" fill="none" opacity="0.5"/>
+                    </g>
+                </g>
+                <text x="0" y="80" class="label-text">NOISE</text>
+            </g>
+
+            <g class="param-group" transform="translate(420, 250)">
+                <g class="breathe-wrapper" style="--delay: 1.5s;">
+                    <g class="scaler" data-param="wobble" data-val="0.4">
+                        <circle cx="0" cy="0" r="55" fill="#CE93D8"/>
+                        <path d="M-40 -40 Q0 -60 40 -40 M-50 -10 Q0 -35 50 -10 M-45 25 Q0 0 45 25" stroke="#BA68C8" stroke-width="4" fill="none"/>
+                        <path d="M-20 -50 Q-30 0 -10 40 M30 -40 Q10 0 20 40" stroke="#8E24AA" stroke-width="2" fill="none" opacity="0.5"/>
+                    </g>
+                </g>
+                <text x="0" y="85" class="label-text">LFO</text>
+            </g>
+
+            <g class="param-group" transform="translate(130, 380)">
+                <g class="breathe-wrapper" style="--delay: 1s;">
+                    <g class="scaler" data-param="res" data-val="0.2">
+                        <circle cx="0" cy="0" r="45" fill="#FFCC80"/>
+                        <path d="M-30 -30 Q0 -45 30 -30 M-40 0 Q0 -20 40 0 M-30 30 Q0 10 30 30" stroke="#FFA726" stroke-width="4" fill="none"/>
+                        <path d="M-15 -35 Q-20 0 -5 35 M15 -35 Q5 0 20 35" stroke="#F57F17" stroke-width="2" fill="none" opacity="0.5"/>
+                    </g>
+                </g>
+                <text x="0" y="75" class="label-text">FILTER</text>
+            </g>
+
+            <g class="param-group" transform="translate(480, 400)">
+                <g class="breathe-wrapper" style="--delay: 3s;">
+                    <g class="scaler" data-param="echo" data-val="0.5">
+                        <circle cx="0" cy="0" r="45" fill="#F48FB1"/>
+                        <path d="M-30 -30 Q0 -45 30 -30 M-40 0 Q0 -20 40 0 M-30 30 Q0 10 30 30" stroke="#EC407A" stroke-width="4" fill="none"/>
+                        <path d="M-15 -35 Q-20 0 -5 35 M15 -35 Q5 0 20 35" stroke="#C2185B" stroke-width="2" fill="none" opacity="0.5"/>
+                    </g>
+                </g>
+                <text x="0" y="75" class="label-text">DELAY</text>
+            </g>
+
+            <g class="param-group" transform="translate(260, 450)">
+                <g class="breathe-wrapper" style="--delay: 2s;">
+                    <g class="scaler" data-param="shimmer" data-val="0.1">
+                        <circle cx="0" cy="0" r="50" fill="#A5D6A7"/>
+                        <path d="M-35 -35 Q0 -50 35 -35 M-45 -10 Q0 -30 45 -10 M-40 20 Q0 0 40 20" stroke="#81C784" stroke-width="4" fill="none"/>
+                        <path d="M-20 -40 Q-30 0 -10 40 M20 -40 Q10 0 30 30" stroke="#388E3C" stroke-width="2" fill="none" opacity="0.5"/>
+                    </g>
+                </g>
+                <text x="0" y="80" class="label-text">HARMONICS</text>
+            </g>
+
+            <g class="param-group" transform="translate(310, 310)">
+                <g class="breathe-wrapper" style="--delay: 0.5s;">
+                    <g class="scaler" data-param="sub" data-val="0.6">
+                        <circle cx="0" cy="0" r="70" fill="#B39DDB"/>
+                        <path d="M-50 -50 Q0 -75 50 -50 M-65 -15 Q0 -40 65 -15 M-55 30 Q0 0 55 30 M-35 55 Q0 35 35 55" stroke="#9575CD" stroke-width="6" fill="none"/>
+                        <path d="M-30 -60 Q-40 0 -20 50 M30 -60 Q10 0 40 40" stroke="#512DA8" stroke-width="3" fill="none" opacity="0.5"/>
+                    </g>
+                </g>
+                <text x="0" y="105" class="label-text">SUB SINE</text>
+            </g>
+
+            <g class="param-group" transform="translate(410, 470)">
+                <g class="breathe-wrapper" style="--delay: 2.5s;">
+                    <g class="scaler" data-param="arpSpeed" data-val="0.4">
+                        <circle cx="0" cy="0" r="40" fill="#90CAF9"/>
+                        <path d="M-25 -25 Q0 -40 25 -25 M-35 0 Q0 -20 35 0 M-25 25 Q0 10 25 25" stroke="#64B5F6" stroke-width="3" fill="none"/>
+                        <path d="M-10 -30 Q-20 0 0 30 M15 -25 Q5 0 20 20" stroke="#1976D2" stroke-width="2" fill="none" opacity="0.5"/>
+                    </g>
+                </g>
+                <text x="0" y="70" class="label-text">ARPEGGIATOR</text>
+            </g>
+
+        </svg>
+    </div>
+
+    <div id="right-panel">
+        <div id="center-controls">
+            <button id="connectBtn" class="cyber-btn">[ CONNECT TUTUTOUCH ]</button>
+            <button id="manualBtn" class="cyber-btn">[ MANUAL PLAY ]</button>
+        </div>
+        <canvas id="master-canvas"></canvas>
+    </div>
+
+    <script>
+        const connectBtn = document.getElementById('connectBtn');
+        const manualBtn = document.getElementById('manualBtn');
+        const touchIndicator = document.getElementById('touch-indicator');
+
+        manualBtn.addEventListener('click', () => {
+            if (isRunning) {
+                stopSynth();
+            } else {
+                playSynth();
+            }
+        });
+
+        const bleServiceUUID = "12345678-1234-1234-1234-1234567890ab";
+        const bleCharacteristicUUID = "abcd1234-ab12-cd34-ef56-abcdef123456";
+
+        connectBtn.addEventListener('click', async () => {
+            if (!ctx) initAudio(); 
+
+            try {
+                connectBtn.innerText = "[ SCANNING... ]";
+                const device = await navigator.bluetooth.requestDevice({
+                    filters: [{ name: 'TutuTouch' }],
+                    optionalServices: [bleServiceUUID]
+                });
+
+                const server = await device.gatt.connect();
+                const service = await server.getPrimaryService(bleServiceUUID);
+                const characteristic = await service.getCharacteristic(bleCharacteristicUUID);
+
+                await characteristic.startNotifications();
+                characteristic.addEventListener('characteristicvaluechanged', handleTouchData);
+
+                connectBtn.style.display = 'none'; 
+                touchIndicator.innerText = "RELEASED"; 
+
+                device.addEventListener('gattserverdisconnected', () => {
+                    connectBtn.style.display = 'block';
+                    connectBtn.innerText = "[ RECONNECT TUTUTOUCH ]";
+                    touchIndicator.innerText = "DISCONNECTED";
+                    touchIndicator.className = "";
+                    stopSynth(); 
+                });
+
+            } catch (error) {
+                console.error('BLE Connection failed!', error);
+                connectBtn.innerText = "[ FAILED. TRY AGAIN ]";
+            }
+        });
+
+        function handleTouchData(event) {
+            const value = event.target.value;
+            const decoder = new TextDecoder('utf-8');
+            const message = decoder.decode(value);
+
+            if (message === "Touched") {
+                touchIndicator.innerText = "TOUCHED";
+                touchIndicator.className = "state-touched";
+                playSynth();
+            } else if (message === "Released") {
+                touchIndicator.innerText = "RELEASED";
+                touchIndicator.className = "";
+                stopSynth(); 
+            }
+        }
+
+        let ctx, masterGain;
+        let isRunning = false;
+        
+        let subOsc, subGain, shimmerOsc, shimmerGain;
+        let wobbleLFO, wobbleGain;
+        let noiseNode, noiseFilter, noiseGain;
+        let arpGain, delayNode, delayFeedback;
+        
+        let anMaster;
+        let arpInterval = null;
+        let arpIndex = 0;
+        const ARP_NOTES = [130.81, 155.56, 196.00, 261.63, 311.13];
+
+        let params = {
+            sub: 0.6,
+            res: 0.2, 
+            wobble: 0.4,
+            shimmer: 0.1,
+            arpSpeed: 0.4,
+            echo: 0.5,
+            wind: 0.3
+        };
+
+        async function initAudio() {
+            if (ctx) return;
+            ctx = new (window.AudioContext || window.webkitAudioContext)();
+            masterGain = ctx.createGain();
+            masterGain.gain.value = 0;
+            
+            anMaster = ctx.createAnalyser();
+            anMaster.fftSize = 2048;
+            masterGain.connect(anMaster);
+            anMaster.connect(ctx.destination);
+
+            subOsc = ctx.createOscillator();
+            subOsc.type = 'sine';
+            subOsc.frequency.value = 43.65; 
+            subGain = ctx.createGain();
+            subOsc.connect(subGain).connect(masterGain);
+
+            shimmerOsc = ctx.createOscillator();
+            shimmerOsc.type = 'sine';
+            shimmerOsc.frequency.value = 349.23; 
+            shimmerGain = ctx.createGain();
+            shimmerOsc.connect(shimmerGain).connect(masterGain);
+
+            wobbleLFO = ctx.createOscillator();
+            wobbleLFO.type = 'sine';
+            wobbleLFO.frequency.value = 0.3;
+            wobbleGain = ctx.createGain();
+            wobbleLFO.connect(wobbleGain);
+            wobbleGain.connect(subOsc.detune);
+            wobbleGain.connect(shimmerOsc.detune);
+
+            const bSize = ctx.sampleRate * 2;
+            const b = ctx.createBuffer(1, bSize, ctx.sampleRate);
+            const d = b.getChannelData(0);
+            for(let i=0; i<bSize; i++) d[i] = Math.random()*2-1;
+            
+            noiseNode = ctx.createBufferSource();
+            noiseNode.buffer = b;
+            noiseNode.loop = true;
+            noiseFilter = ctx.createBiquadFilter();
+            noiseFilter.type = 'bandpass'; 
+            noiseGain = ctx.createGain();
+            noiseNode.connect(noiseFilter).connect(noiseGain).connect(masterGain);
+
+            arpGain = ctx.createGain();
+            delayNode = ctx.createDelay();
+            delayNode.delayTime.value = 0.5;
+            delayFeedback = ctx.createGain();
+
+            arpGain.connect(masterGain);
+            arpGain.connect(delayNode);
+            delayNode.connect(delayFeedback).connect(delayNode);
+            delayNode.connect(masterGain);
+
+            subOsc.start();
+            shimmerOsc.start();
+            wobbleLFO.start();
+            noiseNode.start();
+
+            updateAudio();
+            drawLoop();
+        }
+
+        function triggerNote() {
+            if (!isRunning) return;
+            const osc = ctx.createOscillator();
+            osc.type = 'sine'; 
+            osc.frequency.value = ARP_NOTES[arpIndex++ % ARP_NOTES.length];
+            
+            let detune = (Math.random()-0.5) * (params.wobble * 50);
+            osc.detune.value = detune;
+
+            const g = ctx.createGain();
+            const t = ctx.currentTime;
+            g.gain.setValueAtTime(0, t);
+            g.gain.linearRampToValueAtTime(0.15, t+0.1);
+            g.gain.exponentialRampToValueAtTime(0.001, t+1.2); 
+
+            osc.connect(g).connect(arpGain);
+            osc.start(t);
+            osc.stop(t+1.5);
+        }
+
+        function startArp() {
+            if (arpInterval) clearInterval(arpInterval);
+            const ms = 1500 - (params.arpSpeed * 1200);
+            arpInterval = setInterval(triggerNote, ms);
+        }
+
+        function updateAudio() {
+            if (!ctx) return;
+            const t = ctx.currentTime;
+
+            const sGain = Math.max(0, params.sub * 0.8);
+            subGain.gain.setTargetAtTime(sGain, t, 0.1);
+
+            const wAmt = Math.max(0, params.wobble * 100);
+            wobbleGain.gain.setTargetAtTime(wAmt, t, 0.1);
+
+            const shGain = Math.max(0, params.shimmer * 0.1);
+            shimmerGain.gain.setTargetAtTime(shGain, t, 0.1);
+
+            const nFreq = 200 + (params.res * 1200);
+            noiseFilter.frequency.setTargetAtTime(nFreq, t, 0.1);
+            noiseFilter.Q.setTargetAtTime(2 + (params.res * 5), t, 0.1);
+
+            const nGain = Math.max(0, params.wind * 0.3);
+            noiseGain.gain.setTargetAtTime(nGain, t, 0.1);
+
+            if (isRunning) startArp();
+
+            const fb = Math.min(0.85, Math.max(0, params.echo * 0.9));
+            delayFeedback.gain.setTargetAtTime(fb, t, 0.1);
+        }
+
+        function playSynth() {
+            if (!ctx) initAudio();
+            if (ctx.state === 'suspended') ctx.resume();
+            
+            isRunning = true;
+            document.body.classList.add('active-mode');
+            manualBtn.innerText = "[ MANUAL STOP ]";
+            
+            masterGain.gain.setTargetAtTime(0.8, ctx.currentTime, 0.1);
+            startArp();
+        }
+
+        function stopSynth() {
+            isRunning = false;
+            document.body.classList.remove('active-mode');
+            manualBtn.innerText = "[ MANUAL PLAY ]";
+            
+            if (masterGain) masterGain.gain.setTargetAtTime(0, ctx.currentTime, 0.5);
+            clearInterval(arpInterval);
+        }
+
+        function drawLoop() {
+            requestAnimationFrame(drawLoop);
+            if (!isRunning) return;
+
+            const canvas = document.getElementById('master-canvas');
+            if (canvas.width !== canvas.clientWidth) {
+                canvas.width = canvas.clientWidth;
+                canvas.height = canvas.clientHeight;
+            }
+
+            const ctx2d = canvas.getContext('2d');
+            const w = canvas.width;
+            const h = canvas.height;
+            const buffer = new Uint8Array(anMaster.frequencyBinCount);
+            anMaster.getByteTimeDomainData(buffer);
+
+            ctx2d.clearRect(0, 0, w, h);
+            ctx2d.lineWidth = 3;
+            ctx2d.strokeStyle = '#e0e0e0'; 
+            ctx2d.lineCap = 'round';
+            ctx2d.lineJoin = 'round';
+            ctx2d.beginPath();
+
+            const slice = w * 1.0 / buffer.length;
+            let x = 0;
+            for(let i=0; i<buffer.length; i++) {
+                const v = buffer[i] / 128.0;
+                const y = (v - 1) * (h * 0.8) + (h / 2);
+                if(i===0) ctx2d.moveTo(x,y);
+                else ctx2d.lineTo(x,y);
+                x += slice;
+            }
+            ctx2d.stroke();
+        }
+
+        document.querySelectorAll('.scaler').forEach(el => {
+            const p = el.dataset.param;
+            let val = parseFloat(el.dataset.val); 
+            
+            const updateVisuals = (v) => {
+                const scale = 0.5 + (v * 1.0);
+                el.style.transform = `scale(${scale})`;
+            };
+            updateVisuals(val);
+
+            let dragging = false;
+            let startY;
+            let startVal;
+
+            el.addEventListener('mousedown', e => {
+                dragging = true;
+                startY = e.clientY;
+                startVal = val;
+                document.body.style.cursor = 'ns-resize';
+                e.stopPropagation();
+            });
+
+            window.addEventListener('mousemove', e => {
+                if (!dragging) return;
+                
+                const delta = startY - e.clientY; 
+                let newVal = startVal + (delta * 0.005);
+                newVal = Math.max(0, Math.min(1, newVal));
+                
+                val = newVal;
+                updateVisuals(val);
+                
+                params[p] = val;
+                updateAudio();
+            });
+
+            window.addEventListener('mouseup', () => {
+                if (dragging) {
+                    dragging = false;
+                    document.body.style.cursor = 'default';
+                }
+            });
+        });
+
+        window.addEventListener('mouseup', () => {
+            document.body.style.cursor = 'default';
+        });
+
+    </script>
+</body>
+</html>
